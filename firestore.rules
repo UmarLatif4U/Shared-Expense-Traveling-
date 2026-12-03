@@ -1,0 +1,386 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny everything
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidMemberUids(list) {
+      return list is list &&
+             list.size() >= 1 &&
+             list.size() <= 50 &&
+             list[0] is string;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['userId', 'displayName', 'email', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['userId', 'displayName', 'email', 'photoUrl', 'createdAt', 'updatedAt']) &&
+             data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.email is string && data.email.size() <= 200 &&
+             (!('photoUrl' in data) || data.photoUrl == null || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInvite(data) {
+      return data.keys().hasAll(['groupId', 'groupName', 'baseCurrency', 'adminUid', 'adminName', 'active', 'createdAt', 'updatedAt']) &&
+             data.keys().hasOnly(['groupId', 'groupName', 'baseCurrency', 'adminUid', 'adminName', 'active', 'createdAt', 'updatedAt']) &&
+             isValidId(data.groupId) &&
+             data.groupName is string && data.groupName.size() >= 1 && data.groupName.size() <= 80 &&
+             data.baseCurrency is string && data.baseCurrency.size() == 3 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             data.adminName is string && data.adminName.size() >= 1 && data.adminName.size() <= 80 &&
+             data.active is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGroup(data) {
+      return data.keys().hasAll([
+               'name', 'description', 'tripStartMillis', 'tripEndMillis', 'baseCurrency',
+               'adminUid', 'memberUids', 'inviteCode', 'balanceCents',
+               'totalContributionsCents', 'totalExpensesCents', 'lowBalanceThresholdCents',
+               'overdraftEnabled', 'membersCanAddContribution', 'membersCanSubmitExpense',
+               'activeMemberCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'name', 'description', 'tripStartMillis', 'tripEndMillis', 'baseCurrency',
+               'adminUid', 'memberUids', 'inviteCode', 'lastInviteCode', 'balanceCents',
+               'totalContributionsCents', 'totalExpensesCents', 'lowBalanceThresholdCents',
+               'overdraftEnabled', 'membersCanAddContribution', 'membersCanSubmitExpense',
+               'activeMemberCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.description is string && data.description.size() <= 300 &&
+             data.tripStartMillis is int && data.tripStartMillis >= 0 &&
+             data.tripEndMillis is int && data.tripEndMillis >= 0 &&
+             data.baseCurrency is string && data.baseCurrency.size() == 3 &&
+             data.adminUid is string && data.adminUid.size() >= 1 && data.adminUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.inviteCode is string && data.inviteCode.size() >= 4 && data.inviteCode.size() <= 20 &&
+             (!('lastInviteCode' in data) || (data.lastInviteCode is string && data.lastInviteCode.size() <= 20)) &&
+             data.balanceCents is int &&
+             data.totalContributionsCents is int && data.totalContributionsCents >= 0 &&
+             data.totalExpensesCents is int && data.totalExpensesCents >= 0 &&
+             data.balanceCents == data.totalContributionsCents - data.totalExpensesCents &&
+             data.lowBalanceThresholdCents is int && data.lowBalanceThresholdCents >= 0 &&
+             data.overdraftEnabled is bool &&
+             data.membersCanAddContribution is bool &&
+             data.membersCanSubmitExpense is bool &&
+             data.activeMemberCount is int && data.activeMemberCount >= 0 && data.activeMemberCount <= 100 &&
+             (data.overdraftEnabled == true || data.balanceCents >= 0) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidMember(data) {
+      return data.keys().hasAll([
+               'groupId', 'name', 'phone', 'linkedUid', 'role', 'active', 'memberUids',
+               'totalContributedCents', 'contributionCount', 'totalAllocatedExpenseCents',
+               'expenseCount', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'groupId', 'name', 'phone', 'linkedUid', 'role', 'active', 'memberUids',
+               'totalContributedCents', 'contributionCount', 'totalAllocatedExpenseCents',
+               'expenseCount', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.groupId) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.phone is string && data.phone.size() <= 30 &&
+             data.linkedUid is string && data.linkedUid.size() <= 128 &&
+             data.role in ['ADMIN', 'MEMBER'] &&
+             data.active is bool &&
+             isValidMemberUids(data.memberUids) &&
+             data.totalContributedCents is int && data.totalContributedCents >= 0 &&
+             data.contributionCount is int && data.contributionCount >= 0 &&
+             data.totalAllocatedExpenseCents is int && data.totalAllocatedExpenseCents >= 0 &&
+             data.expenseCount is int && data.expenseCount >= 0 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidTransaction(data) {
+      return data.keys().hasAll([
+               'groupId', 'type', 'status', 'title', 'category', 'amountCents',
+               'originalCurrency', 'originalAmountCents', 'exchangeRate', 'paymentMethod',
+               'referenceNumber', 'notes', 'memberId', 'memberName', 'paidByLabel',
+               'allocationMode', 'allocations', 'receiptUri', 'transactionTimeMillis',
+               'createdByUid', 'memberUids', 'clientRequestId', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'groupId', 'type', 'status', 'title', 'category', 'amountCents',
+               'originalCurrency', 'originalAmountCents', 'exchangeRate', 'paymentMethod',
+               'referenceNumber', 'notes', 'memberId', 'memberName', 'paidByLabel',
+               'allocationMode', 'allocations', 'receiptUri', 'transactionTimeMillis',
+               'createdByUid', 'memberUids', 'clientRequestId', 'createdAt', 'updatedAt'
+             ]) &&
+             isValidId(data.groupId) &&
+             data.type in ['CONTRIBUTION', 'EXPENSE'] &&
+             data.status in ['COMPLETED', 'PENDING_APPROVAL', 'CANCELLED'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category in [
+               'FUEL', 'ACCOMMODATION', 'FOOD', 'TRANSPORTATION', 'SHOPPING',
+               'ENTERTAINMENT', 'TICKETS', 'MEDICAL', 'OTHER', 'CONTRIBUTION'
+             ] &&
+             data.amountCents is int && data.amountCents > 0 &&
+             data.originalCurrency is string && data.originalCurrency.size() == 3 &&
+             data.originalAmountCents is int && data.originalAmountCents > 0 &&
+             data.exchangeRate is string && data.exchangeRate.size() >= 1 && data.exchangeRate.size() <= 24 &&
+             data.paymentMethod in ['CASH', 'BANK_TRANSFER', 'ONLINE_TRANSFER', 'GROUP_WALLET', 'OTHER'] &&
+             data.referenceNumber is string && data.referenceNumber.size() <= 100 &&
+             data.notes is string && data.notes.size() <= 500 &&
+             data.memberId is string && data.memberId.size() <= 128 &&
+             data.memberName is string && data.memberName.size() >= 1 && data.memberName.size() <= 80 &&
+             data.paidByLabel is string && data.paidByLabel.size() >= 1 && data.paidByLabel.size() <= 80 &&
+             data.allocationMode in ['EVERYONE', 'SELECTED', 'CUSTOM_AMOUNT', 'CUSTOM_PERCENT'] &&
+             data.allocations is map && data.allocations.size() <= 50 &&
+             (data.type != 'EXPENSE' || data.allocations.size() >= 1) &&
+             data.receiptUri is string && data.receiptUri.size() <= 500 &&
+             data.transactionTimeMillis is int && data.transactionTimeMillis >= 0 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             isValidMemberUids(data.memberUids) &&
+             data.clientRequestId is string && data.clientRequestId.size() >= 1 && data.clientRequestId.size() <= 128 &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll([
+               'groupId', 'transactionId', 'action', 'actorUid', 'actorName',
+               'summary', 'previousSnapshot', 'newSnapshot', 'memberUids', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'groupId', 'transactionId', 'action', 'actorUid', 'actorName',
+               'summary', 'previousSnapshot', 'newSnapshot', 'memberUids', 'createdAt'
+             ]) &&
+             isValidId(data.groupId) &&
+             data.transactionId is string && data.transactionId.size() <= 128 &&
+             data.action is string && data.action.size() >= 1 && data.action.size() <= 50 &&
+             data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 80 &&
+             data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 300 &&
+             data.previousSnapshot is string && data.previousSnapshot.size() <= 500 &&
+             data.newSnapshot is string && data.newSnapshot.size() <= 500 &&
+             isValidMemberUids(data.memberUids) &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get, list: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'photoUrl', 'updatedAt']);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    match /invites/{inviteCode} {
+      allow get: if isSignedIn() && isValidId(inviteCode);
+      allow list: if false;
+      allow create: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       incoming().adminUid == request.auth.uid &&
+                       isValidInvite(incoming()) &&
+                       existsAfter(/databases/$(database)/documents/groups/$(incoming().groupId)) &&
+                       getAfter(/databases/$(database)/documents/groups/$(incoming().groupId)).data.adminUid == request.auth.uid;
+      allow update: if isSignedIn() &&
+                       isValidId(inviteCode) &&
+                       existing().adminUid == request.auth.uid &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().groupId == existing().groupId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidInvite(incoming());
+      allow delete: if isSignedIn() && isValidId(inviteCode) && existing().adminUid == request.auth.uid;
+    }
+
+    match /groups/{groupId} {
+      allow get: if isSignedIn() && isValidId(groupId) && request.auth.uid in existing().memberUids;
+      allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+      allow create: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       isValidGroup(incoming()) &&
+                       incoming().adminUid == request.auth.uid &&
+                       request.auth.uid in incoming().memberUids &&
+                       incoming().memberUids.size() == 1 &&
+                       incoming().balanceCents == 0 &&
+                       incoming().totalContributionsCents == 0 &&
+                       incoming().totalExpensesCents == 0;
+
+      allow update: if isSignedIn() &&
+                       isValidId(groupId) &&
+                       isValidGroup(incoming()) &&
+                       incoming().adminUid == existing().adminUid &&
+                       incoming().createdAt == existing().createdAt && (
+                         // Action 1: Group Admin full update
+                         (existing().adminUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'name', 'description', 'tripStartMillis', 'tripEndMillis', 'baseCurrency',
+                            'memberUids', 'inviteCode', 'balanceCents', 'totalContributionsCents',
+                            'totalExpensesCents', 'lowBalanceThresholdCents', 'overdraftEnabled',
+                            'membersCanAddContribution', 'membersCanSubmitExpense', 'activeMemberCount',
+                            'updatedAt'
+                          ])) ||
+                         // Action 2: Authorized Member atomic wallet balance update alongside transaction
+                         (request.auth.uid in existing().memberUids &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'balanceCents', 'totalContributionsCents', 'totalExpensesCents', 'updatedAt'
+                          ])) ||
+                         // Action 3: Join via valid active invite code
+                         (!(request.auth.uid in existing().memberUids) &&
+                          request.auth.uid in incoming().memberUids &&
+                          incoming().memberUids.hasAll(existing().memberUids) &&
+                          incoming().memberUids.size() == existing().memberUids.size() + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'memberUids', 'lastInviteCode', 'activeMemberCount', 'updatedAt'
+                          ]) &&
+                          ('lastInviteCode' in incoming()) &&
+                          exists(/databases/$(database)/documents/invites/$(incoming().lastInviteCode)) &&
+                          get(/databases/$(database)/documents/invites/$(incoming().lastInviteCode)).data.groupId == groupId &&
+                          get(/databases/$(database)/documents/invites/$(incoming().lastInviteCode)).data.active == true)
+                       );
+
+      allow delete: if isSignedIn() && isValidId(groupId) && existing().adminUid == request.auth.uid;
+
+      match /members/{memberId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(memberId) && (
+          request.auth.uid in existing().memberUids ||
+          request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids
+        );
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(memberId) &&
+                         isValidMember(incoming()) &&
+                         incoming().groupId == groupId && (
+                           getAfter(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid ||
+                           (incoming().linkedUid == request.auth.uid &&
+                            incoming().role == 'MEMBER' &&
+                            request.auth.uid in incoming().memberUids &&
+                            request.auth.uid in getAfter(/databases/$(database)/documents/groups/$(groupId)).data.memberUids)
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(memberId) &&
+                         isValidMember(incoming()) &&
+                         incoming().groupId == existing().groupId &&
+                         incoming().createdAt == existing().createdAt && (
+                           (get(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name', 'phone', 'linkedUid', 'role', 'active', 'memberUids',
+                              'totalContributedCents', 'contributionCount', 'totalAllocatedExpenseCents',
+                              'expenseCount', 'updatedAt'
+                            ])) ||
+                           (request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'totalContributedCents', 'contributionCount', 'totalAllocatedExpenseCents',
+                              'expenseCount', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(memberId) &&
+                         get(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid;
+      }
+
+      match /transactions/{txId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(txId) && (
+          request.auth.uid in existing().memberUids ||
+          request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids
+        );
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(txId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().groupId == groupId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids && (
+                           get(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid ||
+                           (request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids && (
+                             (incoming().type == 'CONTRIBUTION' &&
+                              incoming().status == 'COMPLETED' &&
+                              get(/databases/$(database)/documents/groups/$(groupId)).data.membersCanAddContribution == true) ||
+                             (incoming().type == 'EXPENSE' &&
+                              incoming().status == 'PENDING_APPROVAL' &&
+                              get(/databases/$(database)/documents/groups/$(groupId)).data.membersCanSubmitExpense == true)
+                           ))
+                         );
+
+        allow update: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(txId) &&
+                         isValidTransaction(incoming()) &&
+                         incoming().groupId == existing().groupId &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         get(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'status', 'title', 'category', 'amountCents', 'originalCurrency',
+                           'originalAmountCents', 'exchangeRate', 'paymentMethod', 'referenceNumber',
+                           'notes', 'memberId', 'memberName', 'allocationMode', 'allocations',
+                           'receiptUri', 'transactionTimeMillis', 'memberUids', 'updatedAt'
+                         ]);
+
+        allow delete: if false;
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isSignedIn() && isValidId(groupId) && isValidId(logId) && (
+          request.auth.uid in existing().memberUids ||
+          request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberUids
+        );
+        allow list: if isSignedIn() && request.auth.uid in existing().memberUids;
+
+        allow create: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(logId) &&
+                         isValidAuditLog(incoming()) &&
+                         incoming().groupId == groupId &&
+                         incoming().actorUid == request.auth.uid &&
+                         request.auth.uid in incoming().memberUids &&
+                         request.auth.uid in getAfter(/databases/$(database)/documents/groups/$(groupId)).data.memberUids;
+
+        allow update: if isSignedIn() &&
+                         isValidId(groupId) &&
+                         isValidId(logId) &&
+                         isValidAuditLog(incoming()) &&
+                         get(/databases/$(database)/documents/groups/$(groupId)).data.adminUid == request.auth.uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['memberUids']);
+
+        allow delete: if false;
+      }
+    }
+  }
+}

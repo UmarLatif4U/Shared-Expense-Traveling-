@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile linked to Google Sign-In",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID" },
+        "displayName": { "type": "string" },
+        "email": { "type": "string" },
+        "photoUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "TripGroup": {
+      "title": "TripGroup",
+      "description": "Travelling group with a single common cash wallet",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string" },
+        "description": { "type": "string" },
+        "tripStartMillis": { "type": "integer" },
+        "tripEndMillis": { "type": "integer" },
+        "baseCurrency": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "inviteCode": { "type": "string" },
+        "lastInviteCode": { "type": "string" },
+        "balanceCents": { "type": "integer" },
+        "totalContributionsCents": { "type": "integer" },
+        "totalExpensesCents": { "type": "integer" },
+        "lowBalanceThresholdCents": { "type": "integer" },
+        "overdraftEnabled": { "type": "boolean" },
+        "membersCanAddContribution": { "type": "boolean" },
+        "membersCanSubmitExpense": { "type": "boolean" },
+        "activeMemberCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "name",
+        "description",
+        "tripStartMillis",
+        "tripEndMillis",
+        "baseCurrency",
+        "adminUid",
+        "memberUids",
+        "inviteCode",
+        "balanceCents",
+        "totalContributionsCents",
+        "totalExpensesCents",
+        "lowBalanceThresholdCents",
+        "overdraftEnabled",
+        "membersCanAddContribution",
+        "membersCanSubmitExpense",
+        "activeMemberCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GroupMember": {
+      "title": "GroupMember",
+      "description": "Participant inside a travelling group",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "name": { "type": "string" },
+        "phone": { "type": "string" },
+        "linkedUid": { "type": "string" },
+        "role": { "type": "string", "enum": ["ADMIN", "MEMBER"] },
+        "active": { "type": "boolean" },
+        "memberUids": { "type": "array" },
+        "totalContributedCents": { "type": "integer" },
+        "contributionCount": { "type": "integer" },
+        "totalAllocatedExpenseCents": { "type": "integer" },
+        "expenseCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "groupId",
+        "name",
+        "phone",
+        "linkedUid",
+        "role",
+        "active",
+        "memberUids",
+        "totalContributedCents",
+        "contributionCount",
+        "totalAllocatedExpenseCents",
+        "expenseCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Permanent contribution or expense transaction on the common wallet",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "type": { "type": "string", "enum": ["CONTRIBUTION", "EXPENSE"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING_APPROVAL", "CANCELLED"] },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "amountCents": { "type": "integer" },
+        "originalCurrency": { "type": "string" },
+        "originalAmountCents": { "type": "integer" },
+        "exchangeRate": { "type": "string" },
+        "paymentMethod": { "type": "string" },
+        "referenceNumber": { "type": "string" },
+        "notes": { "type": "string" },
+        "memberId": { "type": "string" },
+        "memberName": { "type": "string" },
+        "paidByLabel": { "type": "string" },
+        "allocationMode": { "type": "string" },
+        "allocations": { "type": "object" },
+        "receiptUri": { "type": "string" },
+        "transactionTimeMillis": { "type": "integer" },
+        "createdByUid": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "clientRequestId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "groupId",
+        "type",
+        "status",
+        "title",
+        "category",
+        "amountCents",
+        "originalCurrency",
+        "originalAmountCents",
+        "exchangeRate",
+        "paymentMethod",
+        "referenceNumber",
+        "notes",
+        "memberId",
+        "memberName",
+        "paidByLabel",
+        "allocationMode",
+        "allocations",
+        "receiptUri",
+        "transactionTimeMillis",
+        "createdByUid",
+        "memberUids",
+        "clientRequestId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable audit trail record for edits, cancellations, and accounting events",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "action": { "type": "string" },
+        "actorUid": { "type": "string" },
+        "actorName": { "type": "string" },
+        "summary": { "type": "string" },
+        "previousSnapshot": { "type": "string" },
+        "newSnapshot": { "type": "string" },
+        "memberUids": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "groupId",
+        "transactionId",
+        "action",
+        "actorUid",
+        "actorName",
+        "summary",
+        "previousSnapshot",
+        "newSnapshot",
+        "memberUids",
+        "createdAt"
+      ]
+    },
+    "InviteEntry": {
+      "title": "InviteEntry",
+      "description": "Zero-trust invite lookup entry keyed by invite code",
+      "type": "object",
+      "properties": {
+        "groupId": { "type": "string" },
+        "groupName": { "type": "string" },
+        "baseCurrency": { "type": "string" },
+        "adminUid": { "type": "string" },
+        "adminName": { "type": "string" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": [
+        "groupId",
+        "groupName",
+        "baseCurrency",
+        "adminUid",
+        "adminName",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profile data scoped strictly to owner UID"
+    },
+    "/invites/{inviteCode}": {
+      "schema": { "$ref": "#/entities/InviteEntry" },
+      "description": "Invite lookup documents for joining a group by exact invite code"
+    },
+    "/groups/{groupId}": {
+      "schema": { "$ref": "#/entities/TripGroup" },
+      "description": "Travelling group common wallet root document"
+    },
+    "/groups/{groupId}/members/{memberId}": {
+      "schema": { "$ref": "#/entities/GroupMember" },
+      "description": "Members belonging to the travelling group"
+    },
+    "/groups/{groupId}/transactions/{txId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Permanent contributions and expenses for the group common wallet"
+    },
+    "/groups/{groupId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable audit trail entries for group financial changes"
+    }
+  }
+}
