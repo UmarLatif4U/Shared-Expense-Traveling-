@@ -41,8 +41,9 @@ jobs:
 
       - name: Build APK
         run: |
+          sed -i 's/\r$//' gradlew || true
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon --stacktrace --console=plain
+          ./gradlew assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" --stacktrace --console=plain
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
