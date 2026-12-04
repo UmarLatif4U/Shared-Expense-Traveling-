@@ -223,15 +223,82 @@ test("Invite code lookup and non-admin member permissions", async () => {
   // Can get specific invite by code
   await assertSucceeds(memberDb.collection("invites").doc("TRIP26").get());
 
-  // Member joins via invite code
-  await assertSucceeds(
-    memberDb.collection("groups").doc("g1").update({
-      memberUids: [ADMIN_UID, MEMBER_UID],
-      lastInviteCode: "TRIP26",
-      activeMemberCount: 2,
-      updatedAt: new Date(Date.now() - 1000),
-    })
-  );
+  // Member joins via atomic 3-op batch (group update + member doc + audit log) without prior group.get()
+  const memberBatch = memberDb.batch();
+  const joinTime = new Date(Date.now() - 1000);
+  memberBatch.update(memberDb.collection("groups").doc("g1"), {
+    memberUids: [ADMIN_UID, MEMBER_UID],
+    lastInviteCode: "TRIP26",
+    activeMemberCount: 2,
+    updatedAt: joinTime,
+  });
+  memberBatch.set(memberDb.collection("groups").doc("g1").collection("members").doc("mem_ali"), {
+    groupId: "g1",
+    name: "Ali",
+    phone: "",
+    linkedUid: MEMBER_UID,
+    role: "MEMBER",
+    active: true,
+    memberUids: [MEMBER_UID, ADMIN_UID],
+    totalContributedCents: 0,
+    contributionCount: 0,
+    totalAllocatedExpenseCents: 0,
+    expenseCount: 0,
+    createdAt: joinTime,
+    updatedAt: joinTime,
+  });
+  memberBatch.set(memberDb.collection("groups").doc("g1").collection("auditLogs").doc("log_join_ali"), {
+    groupId: "g1",
+    transactionId: "",
+    action: "MEMBER_JOINED",
+    actorUid: MEMBER_UID,
+    actorName: "Ali",
+    summary: "Ali joined via invite TRIP26",
+    previousSnapshot: "",
+    newSnapshot: "Role: MEMBER",
+    memberUids: [MEMBER_UID, ADMIN_UID],
+    createdAt: joinTime,
+  });
+  await assertSucceeds(memberBatch.commit());
+
+  // Second user joining with the same invite code also succeeds
+  const outsiderDb = testEnv.authenticatedContext(OUTSIDER_UID).firestore();
+  const secondBatch = outsiderDb.batch();
+  const joinTime2 = new Date(Date.now() - 500);
+  secondBatch.update(outsiderDb.collection("groups").doc("g1"), {
+    memberUids: [ADMIN_UID, MEMBER_UID, OUTSIDER_UID],
+    lastInviteCode: "TRIP26",
+    activeMemberCount: 3,
+    updatedAt: joinTime2,
+  });
+  secondBatch.set(outsiderDb.collection("groups").doc("g1").collection("members").doc("mem_eve"), {
+    groupId: "g1",
+    name: "Eve",
+    phone: "",
+    linkedUid: OUTSIDER_UID,
+    role: "MEMBER",
+    active: true,
+    memberUids: [OUTSIDER_UID, ADMIN_UID],
+    totalContributedCents: 0,
+    contributionCount: 0,
+    totalAllocatedExpenseCents: 0,
+    expenseCount: 0,
+    createdAt: joinTime2,
+    updatedAt: joinTime2,
+  });
+  secondBatch.set(outsiderDb.collection("groups").doc("g1").collection("auditLogs").doc("log_join_eve"), {
+    groupId: "g1",
+    transactionId: "",
+    action: "MEMBER_JOINED",
+    actorUid: OUTSIDER_UID,
+    actorName: "Eve",
+    summary: "Eve joined via invite TRIP26",
+    previousSnapshot: "",
+    newSnapshot: "Role: MEMBER",
+    memberUids: [OUTSIDER_UID, ADMIN_UID],
+    createdAt: joinTime2,
+  });
+  await assertSucceeds(secondBatch.commit());
 
   // Non-admin member cannot escalate to ADMIN role or edit group settings
   await assertFails(

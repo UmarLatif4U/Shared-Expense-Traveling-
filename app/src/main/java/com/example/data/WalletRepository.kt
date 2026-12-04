@@ -393,68 +393,70 @@ class WalletRepository(
 
             val groupId = invite.groupId
             path = "groups/$groupId"
-            val groupRef = db.collection("groups").document(groupId)
 
+            val existingMembership = db.collection("groups")
+                .whereArrayContains("memberUids", uid)
+                .get()
+                .await()
+            if (existingMembership.documents.any { it.id == groupId }) {
+                return Result.success(groupId)
+            }
+
+            val groupRef = db.collection("groups").document(groupId)
             val cleanName = memberName.trim().take(60).ifEmpty { currentActorName() }
             val cleanPhone = phone.trim().take(30)
+            val initialMemberUids = listOf(uid, invite.adminUid)
+                .filter { it.isNotBlank() }
+                .distinct()
 
-            db.runTransaction { tx ->
-                val groupSnap = tx.get(groupRef)
-                val existingUids = (groupSnap.get("memberUids") as? List<*>)
-                    ?.filterIsInstance<String>()
-                    ?: emptyList()
-                if (uid in existingUids) {
-                    return@runTransaction
-                }
-                val newUids = existingUids + uid
-                val currentActiveCount = groupSnap.getLong("activeMemberCount") ?: existingUids.size.toLong()
-                tx.update(
-                    groupRef,
-                    mapOf(
-                        "memberUids" to newUids,
-                        "lastInviteCode" to code,
-                        "activeMemberCount" to currentActiveCount + 1L,
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
+            val batch = db.batch()
+            batch.update(
+                groupRef,
+                mapOf(
+                    "memberUids" to FieldValue.arrayUnion(uid),
+                    "lastInviteCode" to code,
+                    "activeMemberCount" to FieldValue.increment(1L),
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+            )
 
-                val memberRef = groupRef.collection("members").document(newId("mem"))
-                tx.set(
-                    memberRef,
-                    mapOf(
-                        "groupId" to groupId,
-                        "name" to cleanName,
-                        "phone" to cleanPhone,
-                        "linkedUid" to uid,
-                        "role" to MemberRole.MEMBER.name,
-                        "active" to true,
-                        "memberUids" to newUids,
-                        "totalContributedCents" to 0L,
-                        "contributionCount" to 0L,
-                        "totalAllocatedExpenseCents" to 0L,
-                        "expenseCount" to 0L,
-                        "createdAt" to FieldValue.serverTimestamp(),
-                        "updatedAt" to FieldValue.serverTimestamp()
-                    )
+            val memberRef = groupRef.collection("members").document(newId("mem"))
+            batch.set(
+                memberRef,
+                mapOf(
+                    "groupId" to groupId,
+                    "name" to cleanName,
+                    "phone" to cleanPhone,
+                    "linkedUid" to uid,
+                    "role" to MemberRole.MEMBER.name,
+                    "active" to true,
+                    "memberUids" to initialMemberUids,
+                    "totalContributedCents" to 0L,
+                    "contributionCount" to 0L,
+                    "totalAllocatedExpenseCents" to 0L,
+                    "expenseCount" to 0L,
+                    "createdAt" to FieldValue.serverTimestamp(),
+                    "updatedAt" to FieldValue.serverTimestamp()
                 )
+            )
 
-                val logRef = groupRef.collection("auditLogs").document(newId("log"))
-                tx.set(
-                    logRef,
-                    mapOf(
-                        "groupId" to groupId,
-                        "transactionId" to "",
-                        "action" to "MEMBER_JOINED",
-                        "actorUid" to uid,
-                        "actorName" to cleanName,
-                        "summary" to "$cleanName joined via invite $code",
-                        "previousSnapshot" to "",
-                        "newSnapshot" to "Role: MEMBER",
-                        "memberUids" to newUids,
-                        "createdAt" to FieldValue.serverTimestamp()
-                    )
+            val logRef = groupRef.collection("auditLogs").document(newId("log"))
+            batch.set(
+                logRef,
+                mapOf(
+                    "groupId" to groupId,
+                    "transactionId" to "",
+                    "action" to "MEMBER_JOINED",
+                    "actorUid" to uid,
+                    "actorName" to cleanName,
+                    "summary" to "$cleanName joined via invite $code",
+                    "previousSnapshot" to "",
+                    "newSnapshot" to "Role: MEMBER",
+                    "memberUids" to initialMemberUids,
+                    "createdAt" to FieldValue.serverTimestamp()
                 )
-            }.await()
+            )
+            batch.commit().await()
 
             Result.success(groupId)
         } catch (e: CancellationException) {

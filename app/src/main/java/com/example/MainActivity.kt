@@ -95,7 +95,7 @@ private enum class MainTab(
 ) {
     HOME("home", "Home", Icons.Filled.Home, Icons.Outlined.Home),
     MEMBERS("members", "Members", Icons.Filled.Groups, Icons.Outlined.Groups),
-    TRANSACTIONS("transactions", "Transactions", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
+    TRANSACTIONS("transactions", "Ledger", Icons.AutoMirrored.Filled.ReceiptLong, Icons.AutoMirrored.Outlined.ReceiptLong),
     REPORTS("reports", "Reports", Icons.Filled.BarChart, Icons.Outlined.BarChart),
     SETTINGS("settings", "Settings", Icons.Filled.Settings, Icons.Outlined.Settings)
 }
