@@ -44,11 +44,20 @@ jobs:
           if [ -f gradle/wrapper/gradle-wrapper.jar ]; then
             sed -i 's/\r$//' gradlew || true
             chmod +x gradlew
-            ./gradlew assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" --console=plain
+            GRADLE_CMD="./gradlew"
           else
             curl -fsSL https://services.gradle.org/distributions/gradle-9.3.1-bin.zip -o /tmp/gradle.zip
             unzip -q /tmp/gradle.zip -d /tmp/gradle-dist
-            /tmp/gradle-dist/gradle-9.3.1/bin/gradle assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" --console=plain
+            GRADLE_CMD="/tmp/gradle-dist/gradle-9.3.1/bin/gradle"
+          fi
+          set +e
+          "$GRADLE_CMD" assembleDebug --no-daemon --max-workers=2 -Dorg.gradle.jvmargs="-Xmx2560m -XX:MaxMetaspaceSize=768m -Dfile.encoding=UTF-8" --console=plain > /tmp/gradle.log 2>&1
+          EXIT_CODE=$?
+          cat /tmp/gradle.log
+          if [ "$EXIT_CODE" -ne 0 ]; then
+            echo "=== EXACT ERROR SUMMARY ==="
+            grep -E -A 4 "^(\* What went wrong:|e: |> Task .* FAILED|Caused by:|Execution failed)" /tmp/gradle.log | tail -n 30 || tail -n 25 /tmp/gradle.log
+            exit "$EXIT_CODE"
           fi
 
       - name: Upload APK
